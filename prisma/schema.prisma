@@ -1,0 +1,233 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?
+  isSuperadmin  Boolean   @default(false)
+  person        Person?
+  accounts      Account[]
+  sessions      Session[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Person {
+  id        String  @id @default(cuid())
+  hashName  String  @unique
+  realName  String?
+  email     String?
+  phone     String?
+  userId    String? @unique
+  user      User?   @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+
+  memberships      Membership[]
+  hareForRuns      RunHare[]
+  runAttendance    RunAttendance[]
+  runReports       RunReport[]
+  ceremonies         HashCeremony[]
+  bestowedCeremonies HashCeremony[] @relation("BestowedBy")
+  uploadedPhotos      RunPhoto[]
+}
+
+model Club {
+  id          String   @id @default(cuid())
+  name        String
+  location    String?
+  country     String?
+  latitude    Float?
+  longitude   Float?
+  description String?
+  logoUrl     String?
+  foundedDate DateTime?
+  runCounter  Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  memberships  Membership[]
+  clubRoles    ClubRole[]
+  runs         Run[]
+  ceremonies   HashCeremony[]
+}
+
+model ClubRole {
+  id          String  @id @default(cuid())
+  clubId      String
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+
+  club    Club              @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  holders MembershipRole[]
+
+  @@unique([clubId, name])
+}
+
+model Membership {
+  id                 String   @id @default(cuid())
+  personId           String
+  clubId             String
+  role               String   @default("member")
+  emailNotifications Boolean  @default(false)
+  joinedDate         DateTime @default(now())
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+  club   Club   @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  roles  MembershipRole[]
+
+  @@unique([personId, clubId])
+}
+
+model MembershipRole {
+  id           String   @id @default(cuid())
+  membershipId String
+  clubRoleId   String
+  assignedDate DateTime @default(now())
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  clubRole   ClubRole   @relation(fields: [clubRoleId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, clubRoleId])
+}
+
+model Run {
+  id             String    @id @default(cuid())
+  clubId         String
+  runNumber      Int
+  title          String?
+  date           DateTime
+  startTime      String?
+  startLocation  String?
+  endLocation    String?
+  description    String?
+  hashCashAmount Decimal?
+  notes          String?
+  isCancelled    Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+
+  club       Club           @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  hares      RunHare[]
+  attendance RunAttendance[]
+  report     RunReport?
+  ceremonies HashCeremony[]
+  photos     RunPhoto[]
+
+  @@unique([clubId, runNumber])
+}
+
+model RunHare {
+  id        String  @id @default(cuid())
+  runId     String
+  personId  String
+  isCoHare  Boolean @default(false)
+
+  run    Run    @relation(fields: [runId], references: [id], onDelete: Cascade)
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, personId])
+}
+
+model RunAttendance {
+  id           String   @id @default(cuid())
+  runId        String
+  personId     String?
+  guestName    String?
+  isVirgin     Boolean  @default(false)
+  isWalker     Boolean  @default(false)
+  hashCashPaid Decimal?
+  createdAt    DateTime @default(now())
+
+  run    Run     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  person Person? @relation(fields: [personId], references: [id])
+
+  @@unique([runId, personId])
+}
+
+model HashCeremony {
+  id        String   @id @default(cuid())
+  personId  String
+  runId     String?
+  clubId    String
+  date      DateTime
+  bestowedById String?
+  notes     String?
+  createdAt DateTime @default(now())
+
+  person     Person  @relation(fields: [personId], references: [id], onDelete: Cascade)
+  run        Run?    @relation(fields: [runId], references: [id], onDelete: SetNull)
+  club       Club    @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  bestowedBy Person? @relation("BestowedBy", fields: [bestowedById], references: [id])
+
+  @@unique([personId, runId])
+}
+
+model RunReport {
+  id        String   @id @default(cuid())
+  runId     String   @unique
+  content   String
+  authorId  String?
+  photosUrl String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  run    Run     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  author Person? @relation(fields: [authorId], references: [id])
+}
+
+model RunPhoto {
+  id        String   @id @default(cuid())
+  runId     String
+  url       String
+  caption   String?
+  uploadedBy String?
+  createdAt DateTime @default(now())
+
+  run        Run     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  uploader   Person? @relation(fields: [uploadedBy], references: [id])
+}

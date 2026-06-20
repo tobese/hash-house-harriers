@@ -1,0 +1,11 @@
+{
+  "name": "dev-auth",
+  "description": "Dev mode authentication with user listing, role switching, and impersonation. Adds a /dev-login page and a sticky toolbar for instant credential-free login as any user.",
+  "version": "1.0.0",
+  "files": [
+    "auth-helpers.ts",
+    "dev-login-page.tsx",
+    "dev-toolbar.tsx"
+  ],
+  "integration": "Copy these to your project, then follow instructions in auth-helpers.ts for NextAuth config changes."
+}
